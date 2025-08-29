@@ -8,6 +8,8 @@ type Move = { from: { row: number, col: number; }, to: { row: number, col: numbe
 @ccclass
 export default class GameField extends cc.Component {
 
+    @property(cc.Node) startWindow: cc.Node = null;
+
     @property(cc.Node) Grid: cc.Node = null;
     @property(cc.Prefab) tilePrefab: cc.Prefab = null;
     @property([cc.SpriteFrame]) tileSprites: cc.SpriteFrame[] = [];
@@ -15,7 +17,7 @@ export default class GameField extends cc.Component {
     @property(cc.Node) bg: cc.Node = null;
 
     COLUMNS: number = 9;
-    ROWS: number = 8;
+    ROWS: number = 9;
 
     tiles: TilePrefab[][];
     colors: number[][];
@@ -36,12 +38,22 @@ export default class GameField extends cc.Component {
     }
 
     protected start(): void {
-        this.initGrid();
+        Composer.hoverBtn(this.startWindow.children[0]);
 
         cc.director.on("block-click", (e: { row: number, col: number; }) => {
             this.onClickBlock(e.row, e.col);
         }, this);
 
+    }
+
+    startGame(): void {
+        this.closeStartWindow();
+        this.initGrid();
+    }
+
+    closeStartWindow(): void {
+        this.startWindow.active = false;
+        document.body.style.cursor = "auto";
     }
 
     // Початкова позиція розмітки ==================
@@ -284,6 +296,52 @@ export default class GameField extends cc.Component {
                 })
                 .start();
         }
+    }
+
+    // Перемішати тайли =================
+    shuffleTilesPositions(): void {
+        const coords: Array<{ row: number, col: number; }> = [];
+
+        for (let row = 0; row < this.ROWS; row++) {
+            for (let col = 0; col < this.COLUMNS; col++) {
+                coords.push({ row, col });
+            }
+        }
+
+        for (let i = 0; i < coords.length; i++) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [coords[i], coords[j]] = [coords[j], coords[i]];
+        }
+
+        const oldTiles = this.tiles.map(row => row.slice());
+        const oldColors = this.colors.map(row => row.slice());
+
+        let k = 0;
+        for (let row = 0; row < this.ROWS; row++) {
+            for (let col = 0; col < this.COLUMNS; col++) {
+                const src = coords[k++];
+                const comp = oldTiles[src.row][src.col];
+                const colorId = oldColors[src.row][src.col];
+
+                this.tiles[row][col] = comp;
+                this.colors[row][col] = colorId;
+
+                if (comp) {
+                    comp.row = row;
+                    comp.col = col;
+                    comp.colorId = colorId;
+                    comp.node.zIndex = comp.row;
+
+                    comp.node.children[0].getComponent(cc.Sprite).spriteFrame = this.tileSprites[colorId];
+
+                    cc.tween(comp.node)
+                        .to(0.15, { position: this.tilesPosition(row, col) })
+                        .start();
+                }
+
+            }
+        }
+
     }
 
 }
